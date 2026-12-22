@@ -128,3 +128,55 @@ nav a.active{color:var(--text)}
   .hero-visual{translate:none!important;opacity:1!important}
   .back-top,.menu-icon:before,.menu-icon:after{transition:none!important}
 }
+
+/* Animation reference mapping — unobtrusive, viewport-driven product motion */
+:root{--reference-ease:cubic-bezier(.16,1,.3,1);--reference-icon-ease:cubic-bezier(.2,.75,.25,1)}
+/* 1 · Scroll reveal: section heading/copy fade in once as they enter. */
+.motion-enabled .reveal{transition:opacity .6s var(--reference-ease),transform .6s var(--reference-ease),border-color .25s,box-shadow .3s;transition-delay:var(--reveal-delay,0ms)}
+.motion-enabled .reveal.is-pending{opacity:0;transform:translate3d(0,20px,0);filter:none;transition-delay:0ms}
+.motion-enabled .section-head.reveal.visible .eyebrow{animation:referenceTextIn .6s both var(--reference-ease)}
+.motion-enabled .section-head.reveal.visible h2{animation:referenceTextIn .6s .06s both var(--reference-ease)}
+.motion-enabled .section-head.reveal.visible>p{animation:referenceTextIn .6s .12s both var(--reference-ease)}
+@keyframes referenceTextIn{from{opacity:0;translate:0 20px}to{opacity:1;translate:0 0}}
+/* 2 · Product image entrance: use the real solution demo wrapper in place of a watch image. */
+[data-product-preview]{--preview-scale:1}
+.motion-enabled [data-product-preview].visible #demo{animation:referenceProductIn .8s .1s both var(--reference-ease)}
+@keyframes referenceProductIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+/* 3 · Metric stagger: preserve the original illustrative KPI values and reveal them in order. */
+.motion-enabled [data-metric-group].visible span{animation:referenceMetricIn .45s both var(--reference-ease);animation-delay:var(--motion-delay,0ms)}
+.motion-enabled [data-product-preview].is-pending .mock,
+.motion-enabled [data-product-preview].is-pending .phone,
+.motion-enabled [data-product-preview].is-pending .bars i{animation:none}
+.motion-enabled [data-product-preview].visible .mock,
+.motion-enabled [data-product-preview].visible .phone{animation:referenceProductIn .48s both var(--reference-ease)}
+.motion-enabled [data-product-preview].visible .kpis>div{animation:referenceMetricIn .45s both var(--reference-ease);animation-delay:calc(.24s + var(--motion-delay,0ms))}
+.motion-enabled [data-product-preview].visible .course,
+.motion-enabled [data-product-preview].visible .phone-row{animation:referenceMetricIn .45s both var(--reference-ease);animation-delay:calc(.16s + var(--motion-delay,0ms))}
+.motion-enabled [data-product-preview].visible .bars i{animation-name:grow;animation-duration:.9s;animation-fill-mode:both}
+@keyframes referenceMetricIn{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+/* 4 · Side-by-side reveal. Paired layout uses one trigger and direction appropriate to its column. */
+.motion-enabled .reveal.from-left,.motion-enabled .reveal.from-right{transition-duration:.7s,.7s,.25s,.3s}
+.motion-enabled .reveal.from-left.is-pending{transform:translate3d(-24px,0,0)}
+.motion-enabled .reveal.from-right.is-pending{transform:translate3d(24px,0,0)}
+/* 5 · Close-up effect: bounded 1.08 → 1 as solution preview enters view; never alters layout. */
+.motion-enabled [data-product-preview] #demo{scale:var(--preview-scale);transform-origin:center;transition:scale 80ms linear}
+.motion-enabled [data-product-preview].is-pending #demo{scale:1}
+/* 6 · Icon entrance. Keep icon hover behavior and avoid adding continuous movement. */
+.motion-enabled .service.visible .glyph,
+.motion-enabled .step.visible i{animation:referenceIconIn .45s both var(--reference-icon-ease);animation-delay:calc(.10s + var(--motion-delay,0ms))}
+.motion-enabled .solution-layout>.visible .tabs .tab i{animation:referenceIconIn .45s both var(--reference-icon-ease);animation-delay:calc(.12s + var(--motion-delay,0ms))}
+.motion-enabled .planner-shell.visible .choices button{animation:referenceIconIn .45s both var(--reference-icon-ease);animation-delay:calc(.12s + var(--motion-delay,0ms))}
+.motion-enabled .hero-visual .chip{animation:referenceIconIn .45s both var(--reference-icon-ease);animation-delay:calc(.25s + var(--motion-delay,0ms))}
+@keyframes referenceIconIn{from{opacity:0;scale:.85}to{opacity:1;scale:1}}
+/* 7 · Sticky navigation already present; keep it above animated content. */
+header#site-header{position:sticky;top:0;z-index:40}
+/* 8 · Return-to-top button remains usable and reduced-motion aware through JS. */
+@media(max-width:820px){
+  .motion-enabled .reveal.from-left.is-pending,.motion-enabled .reveal.from-right.is-pending{transform:translate3d(0,20px,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .motion-enabled .reveal,.motion-enabled .reveal.is-pending{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
+  .motion-enabled [data-product-preview] #demo{scale:1!important;animation:none!important;transition:none!important}
+  .motion-enabled [data-product-preview] .mock,.motion-enabled [data-product-preview] .phone,.motion-enabled [data-product-preview] .kpis>div,.motion-enabled [data-product-preview] .course,.motion-enabled [data-product-preview] .phone-row,.motion-enabled [data-product-preview] .bars i,
+  .motion-enabled .service .glyph,.motion-enabled .step i,.motion-enabled .tabs .tab i,.motion-enabled .choices button,.motion-enabled .hero-visual .chip,.motion-enabled [data-metric-group] span{animation:none!important;opacity:1!important;translate:none!important;scale:1!important}
+}

@@ -14,34 +14,61 @@ document.addEventListener('pointerdown',e=>{if(nav.classList.contains('open')&&!
 if(desktop.addEventListener)desktop.addEventListener('change',()=>setMenu(false));
 const reveal=Array.from(document.querySelectorAll('.reveal'));
 const motionAllowed=!reduce&&'IntersectionObserver' in window;
+const pairLayout=matchMedia('(min-width:821px)');
+let revealObserver=null;
+function stagger(items,interval=100,limit=5){
+  Array.from(items).forEach((el,i)=>el.style.setProperty('--motion-delay',Math.min(i,limit)*interval+'ms'));
+}
+function markVisible(el){
+  if(!el||el.classList.contains('visible'))return;
+  el.classList.remove('is-pending');el.classList.add('visible');
+}
+function exposeChildren(target){
+  if(target.classList.contains('reveal'))markVisible(target);
+  else target.querySelectorAll('.reveal.is-pending').forEach(markVisible);
+}
 if(motionAllowed){
   document.documentElement.classList.add('motion-enabled');
-  document.querySelectorAll('.services .service,.steps .step,.faq-items details').forEach((el,i)=>{
-    const group=el.closest('.services,.steps,.faq-items');
-    const siblings=Array.from(group.children);const index=siblings.indexOf(el);
-    el.style.setProperty('--reveal-delay',Math.min(index%3,2)*95+'ms');
+  // Card rows reveal independently; metric and feature icons receive shorter internal staggering.
+  document.querySelectorAll('.services,.steps,.faq-items').forEach(group=>{
+    Array.from(group.children).forEach((el,i)=>el.style.setProperty('--reveal-delay',Math.min(i%3,2)*100+'ms'));
   });
+  stagger(document.querySelectorAll('.services .glyph'),80);
+  stagger(document.querySelectorAll('.steps .step i'),80);
+  stagger(document.querySelectorAll('[data-metric-group] span'),100);
+  stagger(document.querySelectorAll('.tabs .tab i'),80);
+  stagger(document.querySelectorAll('.choices button'),80);
+  stagger(document.querySelectorAll('.hero-visual .chip'),80);
   reveal.forEach(el=>{
-    // Content already on screen stays immediately readable; only below-fold elements wait.
     if(el.getBoundingClientRect().top>innerHeight*.92)el.classList.add('is-pending');
-    else el.classList.add('visible');
+    else markVisible(el);
   });
-  const o=new IntersectionObserver(entries=>entries.forEach(e=>{
-    if(e.isIntersecting){
-      e.target.classList.remove('is-pending');e.target.classList.add('visible');o.unobserve(e.target);
-    }
+  const targets=new Set();
+  // Side-by-side blocks share a single scroll trigger on desktop; narrow layouts reveal as stacked content.
+  reveal.filter(el=>el.classList.contains('is-pending')).forEach(el=>{
+    const pair=pairLayout.matches?el.closest('[data-motion-pair]'):null;
+    const target=pair||el;
+    if(pair&&pair.getBoundingClientRect().top<innerHeight*.86&&pair.getBoundingClientRect().bottom>0){exposeChildren(pair);return}
+    targets.add(target);
+  });
+  revealObserver=new IntersectionObserver(entries=>entries.forEach(e=>{
+    if(e.isIntersecting){exposeChildren(e.target);revealObserver.unobserve(e.target)}
   }),{rootMargin:'0px 0px -7% 0px',threshold:.025});
-  reveal.filter(el=>el.classList.contains('is-pending')).forEach(el=>o.observe(el));
-  // Keyboard and anchor navigation always expose the intended content.
+  targets.forEach(el=>revealObserver.observe(el));
+  // When keyboard focus or direct anchor navigation reaches a still-pending region, reveal it immediately.
   document.addEventListener('focusin',e=>{
-    const pending=e.target.closest?.('.is-pending');if(pending){pending.classList.remove('is-pending');pending.classList.add('visible');o.unobserve(pending)}
+    const pending=e.target.closest?.('.is-pending');
+    if(pending)markVisible(pending);
   });
-  function exposeHash(){const id=location.hash.slice(1);if(!id)return;const section=document.getElementById(id);if(section)section.querySelectorAll('.is-pending').forEach(el=>{if(el.getBoundingClientRect().top<innerHeight*1.2){el.classList.remove('is-pending');el.classList.add('visible');o.unobserve(el)}})}
+  function exposeHash(){const section=document.getElementById(location.hash.slice(1));if(section)section.querySelectorAll('.is-pending').forEach(el=>{if(el.getBoundingClientRect().top<innerHeight*1.15&&el.getBoundingClientRect().bottom>0)markVisible(el)})}
   window.addEventListener('hashchange',()=>requestAnimationFrame(exposeHash));
-}else reveal.forEach(s=>s.classList.add('visible'));
+  // A restore, resize or rapid scroll must never leave visible content faded out.
+  window.addEventListener('pageshow',()=>requestAnimationFrame(exposeHash));
+}else reveal.forEach(markVisible);
 document.querySelectorAll('.service').forEach(s=>s.addEventListener('pointermove',e=>{if(reduce)return;const r=s.getBoundingClientRect();s.style.setProperty('--mx',(e.clientX-r.left)+'px');s.style.setProperty('--my',(e.clientY-r.top)+'px')}));
 const sections=Array.from(document.querySelectorAll('main section[id]'));
 const progressBar=document.querySelector('.reading-progress span'),backTop=document.querySelector('#back-top'),hero=document.querySelector('.hero');
+const productPreview=document.querySelector('[data-product-preview]');
 let scrollQueued=false,lastSection='';
 function syncScroll(){
   scrollQueued=false;
@@ -54,11 +81,19 @@ function syncScroll(){
   for(const s of sections){if(s.getBoundingClientRect().top<=boundary)current=s.id;else break}
   if(extent>0&&y>=extent-8)current=sections[sections.length-1].id;
   if(current!==lastSection){lastSection=current;nav.querySelectorAll('a').forEach(a=>{const on=a.hash==='#'+current;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}
+  if(!reduce&&productPreview){
+    const rect=productPreview.getBoundingClientRect();
+    if(rect.bottom>0&&rect.top<innerHeight){
+      const distance=Math.max(0,Math.min(1,(innerHeight-rect.top)/(innerHeight*.78+rect.height*.28)));
+      const zoom=(innerWidth<=760?.025:.08)*(1-distance);
+      productPreview.style.setProperty('--preview-scale',(1+zoom).toFixed(4));
+    }else productPreview.style.setProperty('--preview-scale','1');
+  }
   if(!reduce&&hero.getBoundingClientRect().bottom>0){const offset=Math.min(56,Math.max(0,y*.095));hero.style.setProperty('--hero-shift',offset+'px');hero.style.setProperty('--hero-fade',String(1-Math.min(.18,y/4000)))}
 }
 function scheduleScroll(){if(!scrollQueued){scrollQueued=true;requestAnimationFrame(syncScroll)}}
 window.addEventListener('scroll',scheduleScroll,{passive:true});window.addEventListener('resize',scheduleScroll,{passive:true});window.addEventListener('load',scheduleScroll);syncScroll();
-backTop.addEventListener('click',()=>{window.scrollTo({top:0,behavior:reduce?'instant':'smooth'});});
+backTop.addEventListener('click',()=>{if(location.hash&&location.hash!=='#home')history.replaceState(null,'',location.pathname+location.search+'#home');window.scrollTo({top:0,behavior:reduce?'instant':'smooth'});});
 const screen=(name,side,body)=>'<div class="mock"><div class="mock-top"><span class="traffic"><i></i><i></i><i></i></span><span>'+name+'</span>ZOREX</div><div class="mock-body"><div class="mock-side"><b>Z<em>X</em> Studio</b>'+side.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mock-main">'+body+'</div></div></div>';
 const bars=(nums)=>'<div class="bars">'+nums.map((n,i)=>'<i style="height:'+n+'%;animation-delay:'+i*30+'ms"></i>').join('')+'</div>';
 const lines='<div class="lines"><i></i><i></i><i></i></div>';
@@ -69,7 +104,12 @@ lms:{title:'Make learning more connected.',desc:'Organize courses, learning mate
 custom:{title:'Technology shaped around you.',desc:'Bring unique workflows to life with custom interfaces, intelligent integrations and software designed around your organization.',service:'Custom system development',html:screen('SYSTEM WORKSPACE',['Overview','Workflows','Integrations','Automation','Settings'],'<h4>Build your workflow</h4><div class="code"><em>function</em> createSolution() {\n  <em>const</em> goal = "your vision";\n  connect(services);\n  automate(workflows);\n  <em>return</em> impact;\n}</div><div class="chart">System activity'+bars([62,88,75,96,90,98,80,100])+'</div>')}
 };
 const tabs=Array.from(document.querySelectorAll('.tab'));
-function change(key){const d=demos[key];tabs.forEach(t=>{const selected=t.dataset.demo===key;t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1});document.querySelector('#detail').setAttribute('aria-labelledby','tab-'+key);document.querySelector('#detail-title').textContent=d.title;document.querySelector('#detail-copy').textContent=d.desc;document.querySelector('#detail-link').dataset.service=d.service;document.querySelector('#demo').innerHTML=d.html}
+function change(key){const d=demos[key];tabs.forEach(t=>{const selected=t.dataset.demo===key;t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1});document.querySelector('#detail').setAttribute('aria-labelledby','tab-'+key);document.querySelector('#detail-title').textContent=d.title;document.querySelector('#detail-copy').textContent=d.desc;document.querySelector('#detail-link').dataset.service=d.service;const demo=document.querySelector('#demo');demo.innerHTML=d.html;
+  // These are illustrative dashboard metrics and app features, not company statistics.
+  stagger(demo.querySelectorAll('.kpis > div'),100,2);
+  stagger(demo.querySelectorAll('.course,.phone-row'),80,4);
+
+}
 tabs.forEach((t,i)=>{t.addEventListener('click',()=>change(t.dataset.demo));t.addEventListener('keydown',e=>{let next;if(['ArrowRight','ArrowDown'].includes(e.key))next=(i+1)%tabs.length;if(['ArrowLeft','ArrowUp'].includes(e.key))next=(i-1+tabs.length)%tabs.length;if(e.key==='Home')next=0;if(e.key==='End')next=tabs.length-1;if(next!==undefined){e.preventDefault();change(tabs[next].dataset.demo);tabs[next].focus()}})});change('erp');
 const form=document.querySelector('#inquiry');document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{form.elements.service.value=a.dataset.service}));
 form.addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(form);const brief=['Zorex Zolutions — Project Inquiry','Name: '+f.get('name'),'Email: '+f.get('email'),'Service: '+f.get('service'),'Project details: '+f.get('details')].join('\n');let copied=false;try{await navigator.clipboard.writeText(brief);copied=true}catch{}document.querySelector('#response').textContent=copied?'Inquiry copied. Share it with the Zorex team when contact details are available.':'Your inquiry is ready. Copy the details below.';document.querySelector('#brief').textContent=brief;document.querySelector('#form-result').hidden=false});document.querySelector('#year').textContent=new Date().getFullYear();
