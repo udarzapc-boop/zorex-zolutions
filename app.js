@@ -1,11 +1,64 @@
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const nav=document.querySelector('nav'),menu=document.querySelector('.menu');
-menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu'});
-nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='Menu'}));
-const reveal=document.querySelectorAll('.reveal');
-if(!reduce&&'IntersectionObserver' in window){const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');o.unobserve(e.target)}}),{threshold:.06});reveal.forEach(s=>o.observe(s))}else reveal.forEach(s=>s.classList.add('visible'));
-document.querySelectorAll('.service').forEach(s=>s.addEventListener('pointermove',e=>{const r=s.getBoundingClientRect();s.style.setProperty('--mx',(e.clientX-r.left)+'px');s.style.setProperty('--my',(e.clientY-r.top)+'px')}));
-const no=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)nav.querySelectorAll('a').forEach(a=>{const active=a.hash==='#'+e.target.id;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}),{rootMargin:'-20% 0px -55% 0px'});document.querySelectorAll('main section[id]').forEach(s=>no.observe(s));
+const nav=document.querySelector('nav'),menu=document.querySelector('.menu'),menuLabel=menu.querySelector('.menu-label'),header=document.querySelector('#site-header');
+const desktop=matchMedia('(min-width:1051px)');
+function setMenu(open, focus=false){
+  nav.classList.toggle('open',open); menu.classList.toggle('is-open',open);
+  menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+  menuLabel.textContent=open?'Close':'Menu';
+  if(focus)menu.focus();
+}
+menu.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
+nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setMenu(false)));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open'))setMenu(false,true)});
+document.addEventListener('pointerdown',e=>{if(nav.classList.contains('open')&&!header.contains(e.target))setMenu(false)});
+if(desktop.addEventListener)desktop.addEventListener('change',()=>setMenu(false));
+const reveal=Array.from(document.querySelectorAll('.reveal'));
+const motionAllowed=!reduce&&'IntersectionObserver' in window;
+if(motionAllowed){
+  document.documentElement.classList.add('motion-enabled');
+  document.querySelectorAll('.services .service,.steps .step,.faq-items details').forEach((el,i)=>{
+    const group=el.closest('.services,.steps,.faq-items');
+    const siblings=Array.from(group.children);const index=siblings.indexOf(el);
+    el.style.setProperty('--reveal-delay',Math.min(index%3,2)*95+'ms');
+  });
+  reveal.forEach(el=>{
+    // Content already on screen stays immediately readable; only below-fold elements wait.
+    if(el.getBoundingClientRect().top>innerHeight*.92)el.classList.add('is-pending');
+    else el.classList.add('visible');
+  });
+  const o=new IntersectionObserver(entries=>entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.remove('is-pending');e.target.classList.add('visible');o.unobserve(e.target);
+    }
+  }),{rootMargin:'0px 0px -7% 0px',threshold:.025});
+  reveal.filter(el=>el.classList.contains('is-pending')).forEach(el=>o.observe(el));
+  // Keyboard and anchor navigation always expose the intended content.
+  document.addEventListener('focusin',e=>{
+    const pending=e.target.closest?.('.is-pending');if(pending){pending.classList.remove('is-pending');pending.classList.add('visible');o.unobserve(pending)}
+  });
+  function exposeHash(){const id=location.hash.slice(1);if(!id)return;const section=document.getElementById(id);if(section)section.querySelectorAll('.is-pending').forEach(el=>{if(el.getBoundingClientRect().top<innerHeight*1.2){el.classList.remove('is-pending');el.classList.add('visible');o.unobserve(el)}})}
+  window.addEventListener('hashchange',()=>requestAnimationFrame(exposeHash));
+}else reveal.forEach(s=>s.classList.add('visible'));
+document.querySelectorAll('.service').forEach(s=>s.addEventListener('pointermove',e=>{if(reduce)return;const r=s.getBoundingClientRect();s.style.setProperty('--mx',(e.clientX-r.left)+'px');s.style.setProperty('--my',(e.clientY-r.top)+'px')}));
+const sections=Array.from(document.querySelectorAll('main section[id]'));
+const progressBar=document.querySelector('.reading-progress span'),backTop=document.querySelector('#back-top'),hero=document.querySelector('.hero');
+let scrollQueued=false,lastSection='';
+function syncScroll(){
+  scrollQueued=false;
+  const y=window.scrollY,extent=document.documentElement.scrollHeight-window.innerHeight,pct=extent>0?Math.max(0,Math.min(1,y/extent)):0;
+  progressBar.style.transform='scaleX('+pct+')';
+  header.classList.toggle('scrolled',y>18);
+  const showTop=y>750;backTop.classList.toggle('show',showTop);backTop.disabled=!showTop;
+  const boundary=header.offsetHeight+window.innerHeight*.26;
+  let current=sections[0]?.id||'home';
+  for(const s of sections){if(s.getBoundingClientRect().top<=boundary)current=s.id;else break}
+  if(extent>0&&y>=extent-8)current=sections[sections.length-1].id;
+  if(current!==lastSection){lastSection=current;nav.querySelectorAll('a').forEach(a=>{const on=a.hash==='#'+current;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}
+  if(!reduce&&hero.getBoundingClientRect().bottom>0){const offset=Math.min(56,Math.max(0,y*.095));hero.style.setProperty('--hero-shift',offset+'px');hero.style.setProperty('--hero-fade',String(1-Math.min(.18,y/4000)))}
+}
+function scheduleScroll(){if(!scrollQueued){scrollQueued=true;requestAnimationFrame(syncScroll)}}
+window.addEventListener('scroll',scheduleScroll,{passive:true});window.addEventListener('resize',scheduleScroll,{passive:true});window.addEventListener('load',scheduleScroll);syncScroll();
+backTop.addEventListener('click',()=>{window.scrollTo({top:0,behavior:reduce?'instant':'smooth'});});
 const screen=(name,side,body)=>'<div class="mock"><div class="mock-top"><span class="traffic"><i></i><i></i><i></i></span><span>'+name+'</span>ZOREX</div><div class="mock-body"><div class="mock-side"><b>Z<em>X</em> Studio</b>'+side.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mock-main">'+body+'</div></div></div>';
 const bars=(nums)=>'<div class="bars">'+nums.map((n,i)=>'<i style="height:'+n+'%;animation-delay:'+i*30+'ms"></i>').join('')+'</div>';
 const lines='<div class="lines"><i></i><i></i><i></i></div>';
@@ -33,6 +86,6 @@ let savedTheme=false;try{savedTheme=localStorage.getItem('zorex-theme')==='light
 themeButton.addEventListener('click',()=>{const next=!document.documentElement.classList.contains('theme-light');applyTheme(next);try{localStorage.setItem('zorex-theme',next?'light':'dark')}catch{}});
 const heroVisual=document.querySelector('.hero-visual');if(!reduce){heroVisual.addEventListener('pointermove',e=>{const r=heroVisual.getBoundingClientRect();heroVisual.style.setProperty('--rx',((r.top+r.height/2-e.clientY)/r.height*12)+'deg');heroVisual.style.setProperty('--ry',((e.clientX-r.left-r.width/2)/r.width*12)+'deg')});heroVisual.addEventListener('pointerleave',()=>{heroVisual.style.setProperty('--rx','0deg');heroVisual.style.setProperty('--ry','0deg')})}
 const selected=new Set(),scopeList=document.querySelector('#scope-list'),scopeTitle=document.querySelector('#scope-title'),scopeApply=document.querySelector('#apply-scope');
-function renderScope(){scopeList.replaceChildren();scopeTitle.textContent=selected.size?selected.size+' selected capabilities':'Let’s shape your vision.';scopeApply.disabled=!selected.size;if(!selected.size){scopeList.textContent='Choose features to begin.';return}const ul=document.createElement('ul');for(const name of selected){const li=document.createElement('li');li.textContent=name;ul.append(li)}scopeList.append(ul)}
+function renderScope(){scopeList.replaceChildren();scopeTitle.textContent=selected.size?selected.size+(selected.size===1?' selected capability':' selected capabilities'):'Let’s shape your vision.';scopeApply.disabled=!selected.size;if(!selected.size){scopeList.textContent='Choose features to begin.';return}const ul=document.createElement('ul');for(const name of selected){const li=document.createElement('li');li.textContent=name;ul.append(li)}scopeList.append(ul)}
 document.querySelectorAll('[data-feature]').forEach(b=>b.addEventListener('click',()=>{const feature=b.dataset.feature;if(selected.has(feature))selected.delete(feature);else selected.add(feature);b.setAttribute('aria-pressed',String(selected.has(feature)));renderScope()}));
-scopeApply.addEventListener('click',()=>{const field=form.elements.details;const block='Requested capabilities:\n'+[...selected].map(x=>'• '+x).join('\n');field.value=field.value?field.value+'\n\n'+block:block;if(!form.elements.service.value)form.elements.service.value='Custom system development';document.querySelector('#contact').scrollIntoView({behavior:reduce?'auto':'smooth'});field.focus({preventScroll:true})});
+scopeApply.addEventListener('click',()=>{const field=form.elements.details;const block='Requested capabilities:\n'+[...selected].map(x=>'• '+x).join('\n');const previous=field.value.replace(/(?:\n\n)?Requested capabilities:\n(?:• [^\n]+\n?)+/g,'').trim();field.value=previous?previous+'\n\n'+block:block;if(!form.elements.service.value)form.elements.service.value='Custom system development';document.querySelector('#contact').scrollIntoView({behavior:reduce?'auto':'smooth'});field.focus({preventScroll:true})});
