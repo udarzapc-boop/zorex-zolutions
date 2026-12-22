@@ -129,3 +129,44 @@ const selected=new Set(),scopeList=document.querySelector('#scope-list'),scopeTi
 function renderScope(){scopeList.replaceChildren();scopeTitle.textContent=selected.size?selected.size+(selected.size===1?' selected capability':' selected capabilities'):'Let’s shape your vision.';scopeApply.disabled=!selected.size;if(!selected.size){scopeList.textContent='Choose features to begin.';return}const ul=document.createElement('ul');for(const name of selected){const li=document.createElement('li');li.textContent=name;ul.append(li)}scopeList.append(ul)}
 document.querySelectorAll('[data-feature]').forEach(b=>b.addEventListener('click',()=>{const feature=b.dataset.feature;if(selected.has(feature))selected.delete(feature);else selected.add(feature);b.setAttribute('aria-pressed',String(selected.has(feature)));renderScope()}));
 scopeApply.addEventListener('click',()=>{const field=form.elements.details;const block='Requested capabilities:\n'+[...selected].map(x=>'• '+x).join('\n');const previous=field.value.replace(/(?:\n\n)?Requested capabilities:\n(?:• [^\n]+\n?)+/g,'').trim();field.value=previous?previous+'\n\n'+block:block;if(!form.elements.service.value)form.elements.service.value='Custom system development';document.querySelector('#contact').scrollIntoView({behavior:reduce?'auto':'smooth'});field.focus({preventScroll:true})});
+
+// Scroll-linked cinematic chapters: camera and foreground layers are reversible and remain in normal document flow.
+const cinemaScenes=Array.from(document.querySelectorAll('.cinema-scene')).map(el=>({el,stage:el.querySelector('.cinema-stage')}));
+const cinemaWide=matchMedia('(min-width:1000px) and (min-height:620px)');
+const cinemaMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const clampCinema=n=>Math.max(0,Math.min(1,n));
+function syncCinema(){
+  const viewport=window.innerHeight;
+  const wide=cinemaWide.matches&&CSS.supports('overflow','clip');
+  for(const {el,stage} of cinemaScenes){
+    const r=el.getBoundingClientRect(),v=stage.getBoundingClientRect();
+    if(cinemaMotion.matches){
+      for(const p of ['--cam-scale','--cam-x','--cam-y','--cam-rotate','--float-a','--float-b','--copy-y','--copy-opacity','--detail-opacity','--chart-progress'])el.style.removeProperty(p);
+      continue;
+    }
+    if(r.top>viewport*1.15||r.bottom<-viewport*.2)continue;
+    const p=clampCinema(wide?(viewport*.76-r.top)/(viewport*.96):(viewport*.96-v.top)/(viewport*.67+v.height*.2));
+    const eased=1-Math.pow(1-p,2);
+    const close=1-eased;
+    const detail=clampCinema((p-.14)*2.65);
+    const set=(k,val)=>el.style.setProperty(k,val);
+    set('--cam-scale',(1+(wide?.40:.19)*close).toFixed(3));
+    set('--cam-x',((wide?24:8)*close).toFixed(1)+'px');
+    set('--cam-y',((wide?38:19)*close).toFixed(1)+'px');
+    set('--cam-rotate',((wide?15:6)*close).toFixed(1)+'deg');
+    set('--float-a',(-45*(1-detail)).toFixed(1)+'px');
+    set('--float-b',(45*(1-detail)).toFixed(1)+'px');
+    set('--copy-y',(wide?20*close:0).toFixed(1)+'px');
+    set('--copy-opacity',(wide?.76+.24*eased:1).toFixed(3));
+    set('--detail-opacity',(.22+.78*detail).toFixed(3));
+    set('--chart-progress',(.15+.85*eased).toFixed(3));
+  }
+}
+let cinemaQueued=false;
+function scheduleCinema(){if(!cinemaQueued){cinemaQueued=true;requestAnimationFrame(()=>{cinemaQueued=false;syncCinema()})}}
+window.addEventListener('scroll',scheduleCinema,{passive:true});
+window.addEventListener('resize',scheduleCinema,{passive:true});
+window.addEventListener('pageshow',scheduleCinema);
+window.addEventListener('load',scheduleCinema);
+cinemaMotion.addEventListener?.('change',scheduleCinema);
+syncCinema();
