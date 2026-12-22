@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070708">
+<title>ZOREX Zolutions — Digital engineering studio</title>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+<script src="motion.js" defer></script>
+</head>
+<body>
+<div class="scroll-progress" aria-hidden="true"><span></span></div>
+<header class="nav">
+  <a class="brand" href="#home" aria-label="ZOREX Zolutions home"><img class="brand-logo" src="assets/zorex-logo.jpg" alt="ZOREX Zolutions"></a>
+  <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false">Menu <span>+</span></button>
+  <nav class="links" aria-label="Main navigation"><a href="#home" class="active">Home</a><a href="#services">Services</a><a href="#approach">Approach</a></nav>
+  <a class="nav-cta" href="#contact">Start a project <span>↗</span></a>
+</header>
+<main>
+<section id="home" class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span></span> INDEPENDENT DIGITAL STUDIO</div>
+    <h1><span class="hero-line">Intelligence</span><span class="hero-line">beyond</span><span class="hero-line"><em>limits.</em></span></h1>
+    <p>We build websites, software and digital experiences that bring bold ideas to life. Designed with purpose. Engineered to perform.</p>
+    <div class="actions"><a class="primary" href="#services">Explore solutions <span>↗</span></a><a class="secondary" href="#contact">Get in touch <span>→</span></a></div>
+  </div>
+  <div class="machine" id="machine" >
+    <div class="ambient-motion" aria-hidden="true"><div class="ambient-halo"></div><div class="ambient-sweep"></div><div class="ambient-grid"></div></div>
+    <div class="cursor-light" id="cursor-light"></div>
+    <canvas id="robot" aria-label="Real-time 3D robotic arm following the cursor with responsive lighting"></canvas>
+    <div class="scene-shade"></div>
+  </div>
+  <div class="hero-footer"><a href="#services">SCROLL TO EXPLORE <span>↓</span></a><div class="scene-control"><span id="motion-hint">Move your cursor to interact</span><button id="motion-toggle" type="button" aria-pressed="false">Pause motion</button></div></div>
+</section>
+<section class="section" id="services">
+  <div class="section-heading"><div class="eyebrow"><span></span> WHAT WE DO</div><h2>Built for what’s next.</h2><p>From concept to code, we bring design and engineering together.</p></div>
+  <div class="services-grid">
+    <article><div class="service-icon">⌘</div><h3>Web Development</h3><p>Responsive, modern websites and web applications built for real-world performance.</p></article>
+    <article><div class="service-icon">◇</div><h3>UI / UX Design</h3><p>Thoughtful interfaces that look sharp, feel intuitive and make every interaction count.</p></article>
+    <article><div class="service-icon">⚙</div><h3>Software &amp; Automation</h3><p>Custom business tools and smarter workflows that simplify your everyday operations.</p></article>
+  </div>
+</section>
+<section class="section approach" id="approach">
+  <div class="section-heading"><div class="eyebrow"><span></span> HOW WE WORK</div><h2>Ideas into impact.</h2></div>
+  <div class="steps"><article><small>01 / DISCOVER</small><h3>Define the challenge.</h3><p>Understand the audience, goals and the problem worth solving.</p></article><article><small>02 / DESIGN</small><h3>Shape the experience.</h3><p>Explore a clear visual direction and make the experience intuitive.</p></article><article><small>03 / BUILD</small><h3>Engineer the solution.</h3><p>Develop, test and refine a reliable product ready for the next step.</p></article></div>
+</section>
+<section class="section contact" id="contact">
+  <div><div class="eyebrow"><span></span> LET’S COLLABORATE</div><h2>Have something<br>in mind?</h2><p>Tell us about your vision.</p></div>
+  <form id="contact-form"><label>Your name<input name="name" placeholder="Name" required></label><label>Email address<input name="email" placeholder="you@example.com" type="email" required></label><label>Project details<textarea name="project" placeholder="Tell us what you're building..." required rows="4"></textarea></label><button class="primary" type="submit">Prepare enquiry <span>↗</span></button><p class="form-note" id="form-status" role="status">Local preview. Enquiries are not sent to a server.</p></form>
+</section>
+</main>
+<footer><a class="brand" href="#home"><img class="brand-logo" src="assets/zorex-logo.jpg" alt="ZOREX Zolutions"></a><span>© <span id="year">2026</span> ZOREX Zolutions</span><a href="#home">Back to top ↑</a></footer>
+</body>
+</html>
+
